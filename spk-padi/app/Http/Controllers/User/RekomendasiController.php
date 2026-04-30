@@ -90,7 +90,21 @@ class RekomendasiController extends Controller
             ->where('id_user', Auth::id())
             ->findOrFail($id);
 
-        return view('user.rekomendasi.cetak', compact('rekomendasi'));
+        // Load gejala yang dipilih dari preferensi pengguna
+        $gejalaTerpilih = collect(data_get($rekomendasi, 'preferensi_pengguna.gejala_terpilih', []));
+        
+        // Jika gejala tidak ada di preferensi, ambil dari relasi penyakit
+        if ($gejalaTerpilih->isEmpty()) {
+            $gejalaTerpilih = $rekomendasi->penyakit->gejala()->get()->map(function($gejala) {
+                return [
+                    'id' => $gejala->id,
+                    'kode' => $gejala->kode,
+                    'nama_gejala' => $gejala->nama_gejala,
+                ];
+            });
+        }
+
+        return view('user.rekomendasi.cetak', compact('rekomendasi', 'gejalaTerpilih'));
     }
 
     private function buildGuestPreview(): array

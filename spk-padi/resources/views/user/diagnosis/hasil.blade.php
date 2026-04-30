@@ -6,12 +6,27 @@
 @push('scripts')
 <script>
     document.addEventListener('DOMContentLoaded', () => {
+        // Toggle custom priority section berdasarkan preset yang dipilih
         document.querySelectorAll('.preset-radio').forEach((radio) => {
             radio.addEventListener('change', () => {
                 const target = radio.dataset.target;
                 const wrapper = document.getElementById(target);
                 if (!wrapper) return;
                 wrapper.classList.toggle('d-none', radio.value !== 'custom');
+            });
+        });
+
+        // Toggle detail CF per penyakit
+        document.querySelectorAll('.toggle-cf-detail').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const targetId = btn.dataset.target;
+                const detailEl = document.getElementById(targetId);
+                if (detailEl) {
+                    detailEl.classList.toggle('d-none');
+                    btn.textContent = detailEl.classList.contains('d-none') 
+                        ? 'Lihat Detail Perhitungan CF' 
+                        : 'Sembunyikan Detail Perhitungan CF';
+                }
             });
         });
     });
@@ -123,10 +138,72 @@
                         @endif
                     </div>
                     <p class="small text-muted mb-2">{{ $item['penyakit']->deskripsi ?: 'Belum ada deskripsi penyakit.' }}</p>
-                    <div class="progress mb-2" style="height: 10px;">
-                        <div class="progress-bar bg-success" style="width: {{ $item['persen'] }}%"></div>
+                    
+                    <!-- Progress bar tingkat keyakinan CF -->
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between small mb-1">
+                            <span class="fw-semibold">Tingkat Keyakinan: {{ $item['level'] }}</span>
+                            <span class="fw-semibold">{{ $item['persen'] }}%</span>
+                        </div>
+                        <div class="progress" style="height: 12px;">
+                            <div class="progress-bar bg-{{ $item['color_class'] }}" style="width: {{ $item['persen'] }}%"></div>
+                        </div>
+                        <div class="small text-muted mt-1">
+                            CF Value: {{ number_format($item['cf_final'], 4) }} | 
+                            Gejala cocok: {{ $item['cocok'] }} dari {{ $item['total'] }} ({{ $item['persen'] }}%)
+                        </div>
                     </div>
-                    <div class="small text-muted mb-3">Kecocokan gejala: {{ $item['cocok'] }} dari {{ $item['total'] }} gejala ({{ $item['persen'] }}%)</div>
+                    
+                    <!-- Deskripsi interpretasi CF -->
+                    <div class="alert alert-{{ $item['color_class'] }} small mb-3 py-2">
+                        <i class="bi bi-info-circle"></i> {{ $item['description'] }}
+                    </div>
+                    
+                    <!-- Tombol toggle detail perhitungan CF -->
+                    <button type="button" class="btn btn-sm btn-outline-secondary toggle-cf-detail mb-2" 
+                        data-target="cf-detail-{{ $item['penyakit']->id }}">
+                        Lihat Detail Perhitungan CF
+                    </button>
+                    
+                    <!-- Detail perhitungan CF per gejala -->
+                    <div id="cf-detail-{{ $item['penyakit']->id }}" class="d-none small bg-light p-3 rounded mb-3">
+                        <div class="fw-semibold mb-2">Detail Perhitungan Certainty Factor:</div>
+                        <table class="table table-sm table-bordered">
+                            <thead>
+                                <tr>
+                                    <th>Kode</th>
+                                    <th>Gejala</th>
+                                    <th>CF User</th>
+                                    <th>CF Rule</th>
+                                    <th>CF Single</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($item['detail'] as $detail)
+                                @php
+                                    $gejalaDetail = $gejalaInput->firstWhere('id', $detail['id_gejala']);
+                                @endphp
+                                <tr>
+                                    <td>{{ $gejalaDetail?->kode ?? '-' }}</td>
+                                    <td>{{ $gejalaDetail?->nama_gejala ?? 'Gejala tidak ditemukan' }}</td>
+                                    <td>{{ number_format($detail['cf_user'], 2) }}</td>
+                                    <td>{{ number_format($detail['cf_rule'], 2) }}</td>
+                                    <td>{{ number_format($detail['cf_single'], 4) }}</td>
+                                </tr>
+                                @endforeach
+                            </tbody>
+                            <tfoot>
+                                <tr class="table-active fw-semibold">
+                                    <td colspan="4">CF Final (Kombinasi)</td>
+                                    <td>{{ number_format($item['cf_final'], 4) }}</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                        <div class="text-muted fst-italic">
+                            Rumus: CF(H,E) = CF(E) × CF(Rule), kemudian dikombinasikan dengan rumus kombinasi CF
+                        </div>
+                    </div>
+                    
                     <div class="small text-muted">Jika dicentang, solusi pupuk dan pestisida untuk penyakit ini akan ditampilkan bersama penyakit lain yang Anda pilih.</div>
                 </div>
                 @endforeach

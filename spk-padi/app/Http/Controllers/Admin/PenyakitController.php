@@ -37,6 +37,8 @@ class PenyakitController extends Controller
             'gambar'    => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
             'gejala'    => 'nullable|array',
             'gejala.*'  => 'exists:gejala,id',
+            'cf_gejala' => 'nullable|array',
+            'cf_gejala.*' => 'nullable|numeric|min:0|max:1',
         ]);
 
         $data = $request->only('kode', 'nama', 'deskripsi');
@@ -46,8 +48,14 @@ class PenyakitController extends Controller
 
         $p = Penyakit::create($data);
 
+        // Sync gejala dengan CF rule
         if ($request->filled('gejala')) {
-            $p->gejala()->sync($request->gejala);
+            $syncData = [];
+            foreach ($request->gejala as $idGejala) {
+                $cfRule = $request->input("cf_gejala.{$idGejala}", 0.8);
+                $syncData[$idGejala] = ['certainty_factor' => max(0, min(1, (float) $cfRule))];
+            }
+            $p->gejala()->sync($syncData);
         }
 
         return redirect()->route('admin.penyakit.index')
@@ -70,6 +78,8 @@ class PenyakitController extends Controller
             'gambar'    => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
             'gejala'    => 'nullable|array',
             'gejala.*'  => 'exists:gejala,id',
+            'cf_gejala' => 'nullable|array',
+            'cf_gejala.*' => 'nullable|numeric|min:0|max:1',
         ]);
 
         $data = $request->only('kode', 'nama', 'deskripsi');
@@ -81,7 +91,18 @@ class PenyakitController extends Controller
         }
 
         $penyakit->update($data);
-        $penyakit->gejala()->sync($request->gejala ?? []);
+        
+        // Sync gejala dengan CF rule
+        if ($request->filled('gejala')) {
+            $syncData = [];
+            foreach ($request->gejala as $idGejala) {
+                $cfRule = $request->input("cf_gejala.{$idGejala}", 0.8);
+                $syncData[$idGejala] = ['certainty_factor' => max(0, min(1, (float) $cfRule))];
+            }
+            $penyakit->gejala()->sync($syncData);
+        } else {
+            $penyakit->gejala()->detach();
+        }
 
         return redirect()->route('admin.penyakit.index')
             ->with('success', 'Data penyakit berhasil diperbarui.');
